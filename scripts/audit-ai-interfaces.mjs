@@ -9,6 +9,8 @@ const projectRoot = path.resolve(import.meta.dirname, "..");
 const outputPath = path.join(projectRoot, "data-sources", "ai-interface-audit.json");
 const OPENFUN_ROOT = "https://local-budget-files.ronny-s3.click/files/merged-county";
 const OPENFUN_API_BASE = "https://data.openfun.tw/api/v1";
+const OPENFUN_BUDGET_API_BASE = "https://budget.openfun.app/api";
+const OPENFUN_BUDGET_DATASET = "tw.openfun~api~tw.budget";
 const TWINKLE_ENDPOINT = "https://api.twinkleai.tw/mcp/";
 const CITIES = [
   "臺北市", "新北市", "桃園市", "臺中市", "臺南市", "高雄市", "基隆市", "新竹市", "新竹縣", "宜蘭縣", "苗栗縣",
@@ -85,7 +87,85 @@ function openFunDatasetSummary(result) {
   return {
     slug: result.slug,
     title: result.title || result.name || null,
-    skill_md_url: result.skill_md_url || null,
+    skill_md_url: result.skill_md_url || (result.url ? `${result.url}/skill.md` : null),
+  };
+}
+
+function endpointSummary(result) {
+  return {
+    http_status: result.http_status,
+    ok: result.ok,
+    elapsed_ms: result.elapsed_ms,
+    error: result.ok ? null : result.body.error || result.body.message || result.body.raw || null,
+  };
+}
+
+async function inspectOpenFunBudgetApi(token) {
+  const headers = token ? { authorization: `Bearer ${token}` } : {};
+  const catalogUrl = openFunSearchUrl("政府預算");
+  const searchUrl = new URL(`${OPENFUN_BUDGET_API_BASE}/search`);
+  searchUrl.searchParams.set("q", "長照");
+  searchUrl.searchParams.append("縣市", "臺北市");
+  const sampleCityUrl = `${OPENFUN_BUDGET_API_BASE}/county/${encodeURIComponent("臺北市")}/115/${encodeURIComponent("歲出")}`;
+  const [catalog, counties, statistics, funds, sampleCity, search] = await Promise.all([
+    fetchJsonResult(catalogUrl),
+    fetchJsonResult(`${OPENFUN_BUDGET_API_BASE}/counties`, { headers }),
+    fetchJsonResult(`${OPENFUN_BUDGET_API_BASE}/stat`, { headers }),
+    fetchJsonResult(`${OPENFUN_BUDGET_API_BASE}/countiesfund`, { headers }),
+    fetchJsonResult(sampleCityUrl, { headers }),
+    fetchJsonResult(searchUrl, { headers }),
+  ]);
+  const catalogDatasets = (catalog.body.datasets?.results || []).map(openFunDatasetSummary);
+  const localities = Array.isArray(counties.body["縣市"])
+    ? counties.body["縣市"].filter((city) => city !== "中央")
+    : [];
+  const coverageByLocality = counties.body["縣市_年度"] || {};
+  const fiscalYear116Localities = Object.entries(coverageByLocality)
+    .filter(([city, years]) => city !== "中央" && Array.isArray(years) && years.includes(116))
+    .map(([city]) => city);
+  const sampleWorkPlans = Array.isArray(sampleCity.body["工作計劃"]) ? sampleCity.body["工作計劃"] : [];
+
+  return {
+    tested_at: new Date().toISOString(),
+    dataset: OPENFUN_BUDGET_DATASET,
+    docs: `https://data.openfun.tw/datasets/${OPENFUN_BUDGET_DATASET}/skill.md`,
+    endpoint: OPENFUN_BUDGET_API_BASE,
+    authentication: token ? "Bearer token supplied; endpoints also support anonymous requests with a variable traffic threshold" : "Anonymous request; a Bearer token raises the traffic allowance",
+    catalog: {
+      http_status: catalog.http_status,
+      total_budget_results: catalog.body.datasets?.total ?? null,
+      dedicated_api_found: catalogDatasets.some((dataset) => dataset.slug === OPENFUN_BUDGET_DATASET),
+      datasets: catalogDatasets,
+    },
+    endpoints: {
+      counties: endpointSummary(counties),
+      stat: endpointSummary(statistics),
+      countiesfund: endpointSummary(funds),
+      sample_city_expense: endpointSummary(sampleCity),
+      search: endpointSummary(search),
+    },
+    coverage: {
+      localities: localities,
+      locality_count: localities.length,
+      missing_localities: CITIES.filter((city) => !localities.includes(city)),
+      years: Array.isArray(counties.body.years) ? counties.body.years : [],
+      fiscal_year_116_localities: fiscalYear116Localities,
+      fund_localities: Array.isArray(funds.body["縣市"]) ? funds.body["縣市"] : [],
+      fund_years: Array.isArray(funds.body.years) ? funds.body.years : [],
+      expense_rows: Array.isArray(counties.body["歲出"]) ? counties.body["歲出"].length : null,
+      revenue_rows: Array.isArray(counties.body["歲入"]) ? counties.body["歲入"].length : null,
+    },
+    probes: {
+      sample_city: sampleCity.body.county ?? null,
+      sample_year: sampleCity.body.year ?? null,
+      sample_work_plan_count: sampleWorkPlans.length,
+      search_total: number(search.body.total?.value ?? search.body.total),
+      search_hit_count: Array.isArray(search.body.hits) ? search.body.hits.length : null,
+      statistics_locality_count: statistics.body.counties && typeof statistics.body.counties === "object" ? Object.keys(statistics.body.counties).length : null,
+    },
+    conclusion: localities.length
+      ? `專用預算 API 可匿名查詢、搜尋與統計，目前 /counties 實際涵蓋 ${localities.length}/22 個地方政府。`
+      : "專用預算 API 未通過公開端點驗收。",
   };
 }
 
@@ -160,7 +240,8 @@ async function inspectOpenFunApi(token) {
       aggregation_error: aggregationProbe.body.error || aggregationProbe.body.message || null,
       documented_aggregation_example_currently_works: aggregationProbe.ok,
     },
-    conclusion: "搜尋與受保護 records 查詢可用；地方預算目前以公開 bulk CSV/JSON 供應，不能透過 records 或 agg 查詢。",
+    dedicated_budget_api: await inspectOpenFunBudgetApi(token),
+    conclusion: "共通資料目錄的受保護 records 查詢可用；兩份預算 bulk 資料仍不支援 records/agg，但新增的 budget.openfun.app 專用 API 已提供公開查詢、搜尋與統計。",
   };
 }
 
@@ -316,11 +397,12 @@ async function createTwinkleClient(apiKey) {
   const toolsPayload = await request("tools/list");
   const tools = toolsPayload.result?.tools ?? [];
   const names = new Set(tools.map((tool) => tool.name));
-  const resolveTool = (base) => names.has(base) ? base : names.has(`opendata-${base}`) ? `opendata-${base}` : null;
+  const resolveTool = (base) => [`tw_${base}`, base, `opendata-${base}`, `opendata_${base}`].find((candidate) => names.has(candidate)) ?? null;
   const toolNames = {
     search: resolveTool("search_datasets"),
     get: resolveTool("get_dataset"),
     query: resolveTool("query_rows"),
+    materialize: resolveTool("materialize_dataset"),
   };
   if (!toolNames.search || !toolNames.get || !toolNames.query) throw new Error(`Required Twinkle tools missing. Available: ${[...names].join(", ")}`);
   async function call(name, argumentsValue) {
@@ -391,51 +473,82 @@ async function inspectTwinkleRows(client, city, datasetId, metadata) {
   if (!profile || profile.city !== city) {
     return { attempted: false, status: "no_row_profile", reason: "候選資料集尚未建立可重現的欄位讀取規則" };
   }
-  const payload = await client.call(client.toolNames.query, { dataset_id: String(datasetId), limit: 100 });
-  const result = queryRowsShape(payload);
-  const agencyIndex = result.columns.indexOf(profile.agency_column);
-  const amountIndex = result.columns.indexOf(profile.amount_column);
-  if (agencyIndex < 0 || amountIndex < 0) {
+  const quoteIdentifier = (value) => `"${String(value).replaceAll('"', '""')}"`;
+  const agencyIdentifier = quoteIdentifier(profile.agency_column);
+  const amountIdentifier = quoteIdentifier(profile.amount_column);
+  const numericAmountExpression = `TRY_CAST(REPLACE(CAST(${amountIdentifier} AS VARCHAR), ',', '') AS DOUBLE)`;
+  const excludedLabels = ["合計", "總計", "歲出合計", "歲入合計", "歲入歲出餘絀"];
+  const excludedSql = excludedLabels.map((label) => `'${label.replaceAll("'", "''")}'`).join(", ");
+  const totalArguments = profile.total_label
+    ? {
+        dataset_id: String(datasetId),
+        columns: [profile.amount_column],
+        where: `${agencyIdentifier} = '${profile.total_label.replaceAll("'", "''")}'`,
+        limit: 1,
+      }
+    : {
+        dataset_id: String(datasetId),
+        columns: [`SUM(${numericAmountExpression}) AS reported_total`],
+        limit: 1,
+      };
+  const topArguments = {
+    dataset_id: String(datasetId),
+    columns: [profile.agency_column, `SUM(${numericAmountExpression}) AS agency_total`],
+    where: `${agencyIdentifier} NOT IN (${excludedSql})`,
+    group_by: [profile.agency_column],
+    order_by: "agency_total DESC",
+    limit: 5,
+  };
+  const [totalPayload, topPayload] = await Promise.all([
+    client.call(client.toolNames.query, totalArguments),
+    client.call(client.toolNames.query, topArguments),
+  ]);
+  const totalResult = queryRowsShape(totalPayload);
+  const topResult = queryRowsShape(topPayload);
+  const totalAmountColumn = profile.total_label ? profile.amount_column : "reported_total";
+  const amountIndex = totalResult.columns.indexOf(totalAmountColumn);
+  const agencyIndex = topResult.columns.indexOf(profile.agency_column);
+  const agencyAmountIndex = topResult.columns.indexOf("agency_total");
+  if (agencyIndex < 0 || agencyAmountIndex < 0 || amountIndex < 0) {
     return {
       attempted: true,
       status: "schema_mismatch",
-      row_count_returned: result.row_count_returned,
-      columns: result.columns,
-      reason: `預期欄位不存在：${profile.agency_column}／${profile.amount_column}`,
+      columns: { total: totalResult.columns, top_agencies: topResult.columns },
+      reason: `聚合回應缺少預期欄位：${profile.agency_column}／${totalAmountColumn}`,
     };
   }
   const divisor = profile.unit_divisor ?? 1;
-  const parsedRows = result.rows.map((row) => ({
-    agency: String(row[agencyIndex] ?? "").trim(),
-    amount_thousand_twd: inspectTwinkleAmount(row[amountIndex]) === null ? null : inspectTwinkleAmount(row[amountIndex]) / divisor,
-  }));
-  const totalRow = profile.total_label ? parsedRows.find((row) => row.agency === profile.total_label) : null;
-  const reportedTotal = totalRow?.amount_thousand_twd ?? parsedRows.reduce((sum, row) => sum + (row.amount_thousand_twd ?? 0), 0);
-  const excludedLabels = new Set(["合計", "總計", "歲出合計", "歲入合計", "歲入歲出餘絀"]);
-  const topAgencies = parsedRows
-    .filter((row) => row.agency && !excludedLabels.has(row.agency) && row.amount_thousand_twd > 0)
-    .sort((left, right) => right.amount_thousand_twd - left.amount_thousand_twd)
-    .slice(0, 5);
+  const rawTotal = inspectTwinkleAmount(totalResult.rows[0]?.[amountIndex]);
+  const reportedTotal = rawTotal === null ? null : rawTotal / divisor;
+  const topAgencies = topResult.rows.map((row) => {
+    const rawAmount = inspectTwinkleAmount(row[agencyAmountIndex]);
+    return {
+      agency: String(row[agencyIndex] ?? "").trim(),
+      amount_thousand_twd: rawAmount === null ? null : rawAmount / divisor,
+    };
+  }).filter((row) => row.agency && row.amount_thousand_twd > 0);
   return {
     attempted: true,
     status: "ok",
     tool: client.toolNames.query,
-    row_count_returned: result.row_count_returned,
+    query_strategy: "server_aggregation",
+    query_call_count: 2,
+    row_count_returned: topResult.row_count_returned,
     expected_row_count: metadata?.row_count ?? null,
-    row_complete: metadata?.row_count == null ? null : result.row_count_returned === metadata.row_count,
-    columns: result.columns,
+    row_complete: null,
+    columns: { total: totalResult.columns, top_agencies: topResult.columns },
     agency_column: profile.agency_column,
     amount_column: profile.amount_column,
     reported_total_thousand_twd: reportedTotal,
     fiscal_year_roc: profile.fiscal_year_roc,
     year_evidence: profile.year_evidence,
     top_agencies: topAgencies,
-    meta: payload?._meta ?? null,
+    meta: { total: totalPayload?._meta ?? null, top_agencies: topPayload?._meta ?? null },
   };
 }
 
 async function inspectTwinkleCity(client, city) {
-  const queries = [`${city} 預算`, `${city} 總預算 歲出機關別`];
+  const queries = [`${city} 總預算 歲出機關別`];
   const searchPayloads = [];
   for (const query of queries) {
     searchPayloads.push({ query, payload: await client.call(client.toolNames.search, { query, domain: "public_finance", limit: 10 }) });
@@ -499,6 +612,33 @@ async function inspectTwinkleCity(client, city) {
   };
 }
 
+async function refreshOpenFunPublic() {
+  const existing = JSON.parse(await fs.readFile(outputPath, "utf8"));
+  console.log("Testing the public OpenFun budget API and refreshing public bulk files");
+  const dedicatedBudgetApi = await inspectOpenFunBudgetApi(null);
+  const refreshedCities = [];
+  for (const [index, city] of CITIES.entries()) {
+    console.log(`[${index + 1}/${CITIES.length}] ${city}: OpenFun public sources`);
+    let openfun;
+    try {
+      openfun = await inspectOpenFunCity(city);
+    } catch (error) {
+      openfun = { status: "error", error: error.message };
+    }
+    const previous = existing.cities.find((row) => row.city === city) || { city, twinkle: { status: "not_tested" } };
+    refreshedCities.push({ ...previous, openfun });
+  }
+  existing.meta.public_openfun_refreshed_at = new Date().toISOString();
+  existing.meta.methodology = "OpenFun 公開更新會重測專用預算 API 與 bulk CSV/JSON；需金鑰的 OpenFun records 與 Twinkle MCP 保留最近一次完整驗收快照。";
+  existing.services.openfun.api_audit.dedicated_budget_api = dedicatedBudgetApi;
+  existing.cities = refreshedCities;
+  existing.summary.openfun_ok = refreshedCities.filter((row) => row.openfun.status === "ok").length;
+  existing.summary.openfun_detail_json_available = refreshedCities.filter((row) => row.openfun.detailed_plan_json?.available).length;
+  existing.summary.openfun_detail_json_substantive = refreshedCities.filter((row) => row.openfun.detailed_plan_json?.substantive).length;
+  await fs.writeFile(outputPath, `${JSON.stringify(existing, null, 2)}\n`, "utf8");
+  console.log(`Refreshed public OpenFun evidence for ${refreshedCities.length} localities in ${outputPath}`);
+}
+
 async function main() {
   const apiKey = process.env.TWINKLE_API_KEY;
   const openFunToken = process.env.OPENFUN_API_TOKEN;
@@ -554,7 +694,10 @@ async function main() {
         protocol_version: twinkle.initialize.result?.protocolVersion ?? null,
         production_tool_count: twinkle.tools.length,
         resolved_tools: twinkle.toolNames,
-        docs_tool_names_match_production: Object.values(twinkle.toolNames).every((name) => name.startsWith("opendata-")),
+        docs_tool_names_match_production: [twinkle.toolNames.search, twinkle.toolNames.get, twinkle.toolNames.query, twinkle.toolNames.materialize]
+          .filter(Boolean)
+          .every((name) => name.startsWith("tw_")),
+        current_free_tier_limit: "50 credits per rolling 5 hours, 500 per rolling week; query_rows returns at most 10 rows per call",
       },
     },
     summary: {
@@ -576,4 +719,8 @@ async function main() {
   console.log(JSON.stringify(output.summary));
 }
 
-await main();
+if (process.argv.includes("--openfun-public")) {
+  await refreshOpenFunPublic();
+} else {
+  await main();
+}

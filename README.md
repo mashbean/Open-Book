@@ -17,6 +17,8 @@ npm run dev
 
 `npm run refresh:interfaces` 會先使用真實 OpenFun Token 驗證搜尋、受保護 records、欄位搜尋、精確篩選、聚合及預算端點，再用 OpenFun 公開 bulk 檔與 Twinkle MCP 對 22 縣市逐一驗收。Twinkle 管線先搜尋與讀取 metadata，再對全縣市候選呼叫 `query_rows` 取得實際資料列，產生不含任何金鑰的 `data-sources/ai-interface-audit.json`。金鑰只從本機環境變數 `OPENFUN_API_TOKEN` 與 `TWINKLE_API_KEY` 讀取。
 
+只有更新 OpenFun 公開資料時不需要金鑰：`npm run refresh:openfun-public` 會重測 `budget.openfun.app/api` 的查詢、全文搜尋、基金與統計端點，刷新 22 縣市 bulk 檔狀態，並保留最近一次需金鑰的 OpenFun records 與 Twinkle MCP 驗收快照。
+
 ```bash
 set -a
 source ~/.config/secrets/openfun.env
@@ -26,6 +28,10 @@ npm run refresh:interfaces
 ```
 
 2026 年 7 月 23 日實測顯示，OpenFun Token 可正常查詢受保護的機關代碼資料集，總筆數為 17,388，欄位搜尋與精確篩選均成功。預算搜尋可找到地方預算與預算詳情兩份資料集，但兩者都是 bulk 類型，`records` 與 `agg` 端點都回傳 HTTP 400，因此本站的縣市工作計畫仍直接讀取免 Token 的公開 CSV／JSON。完整與授權資料集目前標示為邀請制封測，需要帳號與群組授權；有使用需求可聯絡歐噴資料庫團隊。
+
+2026 年 8 月 25 日重新查核發現 OpenFun 已新增 `tw.openfun~api~tw.budget` 專用預算 API。匿名實測的 `/counties`、`/stat`、`/countiesfund`、縣市歲出與全文搜尋均回傳成功；`/counties` 實際列出 21 個地方政府，仍缺彰化縣，另已有臺北、臺中、臺南與高雄的民國 116 年資料。這個專用 API 與原本不支援 `records`／`agg` 的兩份 bulk 資料是不同介面：前者提供查詢與統計，後者繼續提供工作計畫與用途文字深度。
+
+TwinkleAI 現行正式文件把通用工具命名為 `tw_search_datasets`、`tw_get_dataset`、`tw_query_rows` 與 `tw_materialize_dataset`。驗收程式同時相容 `tw_*`、舊的無前綴名稱與 `opendata-*`，並改用單一精確搜尋及伺服器端聚合，避免 Free tier 每 5 小時 50 credits、每次 `query_rows` 最多 10 列的新限制破壞總額對帳。
 
 `npm run refresh:national` 會下載行政院主計總處的 115 年度縣市總預算彙編，驗證 22 縣市總額、政事別、經資門及收支平衡，再合併雙接口驗收結果產生 `pages-site/cities.json`。
 

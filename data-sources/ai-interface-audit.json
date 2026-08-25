@@ -3,8 +3,9 @@
     "generated_at": "2026-07-22T16:48:49.850Z",
     "cities_expected": 22,
     "cities_audited": 22,
-    "methodology": "OpenFun API 實測搜尋、認證 records、篩選、聚合與預算端點，再以公開 bulk CSV/JSON 逐縣市讀取工作計劃；Twinkle public_finance 逐縣市搜尋、讀取 metadata，對全縣市候選再以 query_rows 取得實際資料列。",
-    "boundary": "OpenFun Token 有效不等於預算 bulk 資料支援 records 或 agg。Twinkle 查詢命中也不代表可用；實際資料列仍須和官方 115 年度共同表對帳，未通過者不得供應正式數字。"
+    "methodology": "OpenFun 公開更新會重測專用預算 API 與 bulk CSV/JSON；需金鑰的 OpenFun records 與 Twinkle MCP 保留最近一次完整驗收快照。",
+    "boundary": "OpenFun Token 有效不等於預算 bulk 資料支援 records 或 agg。Twinkle 查詢命中也不代表可用；實際資料列仍須和官方 115 年度共同表對帳，未通過者不得供應正式數字。",
+    "public_openfun_refreshed_at": "2026-08-25T01:57:04.049Z"
   },
   "services": {
     "openfun": {
@@ -154,7 +155,168 @@
           "aggregation_error": "group_by '機關層級' must have filter:true in schema",
           "documented_aggregation_example_currently_works": false
         },
-        "conclusion": "搜尋與受保護 records 查詢可用；地方預算目前以公開 bulk CSV/JSON 供應，不能透過 records 或 agg 查詢。"
+        "conclusion": "搜尋與受保護 records 查詢可用；地方預算目前以公開 bulk CSV/JSON 供應，不能透過 records 或 agg 查詢。",
+        "dedicated_budget_api": {
+          "tested_at": "2026-08-25T01:57:00.783Z",
+          "dataset": "tw.openfun~api~tw.budget",
+          "docs": "https://data.openfun.tw/datasets/tw.openfun~api~tw.budget/skill.md",
+          "endpoint": "https://budget.openfun.app/api",
+          "authentication": "Anonymous request; a Bearer token raises the traffic allowance",
+          "catalog": {
+            "http_status": 200,
+            "total_budget_results": 6,
+            "dedicated_api_found": true,
+            "datasets": [
+              {
+                "slug": "tw.openfun~api~tw.budget",
+                "title": "政府預算查詢平台 API（budget.openfun.app）",
+                "skill_md_url": "https://data.openfun.tw/datasets/tw.openfun~api~tw.budget/skill.md"
+              },
+              {
+                "slug": "tw.openfun~bulk~budget-local",
+                "title": "地方政府預算（民國90–115年）",
+                "skill_md_url": "https://data.openfun.tw/datasets/tw.openfun~bulk~budget-local/skill.md"
+              },
+              {
+                "slug": "tw.openfun~bulk~budget-central",
+                "title": "中央政府總預算（民國93–115年）",
+                "skill_md_url": "https://data.openfun.tw/datasets/tw.openfun~bulk~budget-central/skill.md"
+              },
+              {
+                "slug": "tw.openfun~bulk~budget-detail",
+                "title": "政府預算詳情（含計畫內容與用途別明細）",
+                "skill_md_url": "https://data.openfun.tw/datasets/tw.openfun~bulk~budget-detail/skill.md"
+              },
+              {
+                "slug": "tw.openfun~api~procurement",
+                "title": "政府採購標案 API（pcc-api.openfun.app）",
+                "skill_md_url": "https://data.openfun.tw/datasets/tw.openfun~api~procurement/skill.md"
+              },
+              {
+                "slug": "tw.gov.moj~ref~law",
+                "title": "全國法規資料庫-中文法規",
+                "skill_md_url": "https://data.openfun.tw/datasets/tw.gov.moj~ref~law/skill.md"
+              }
+            ]
+          },
+          "endpoints": {
+            "counties": {
+              "http_status": 200,
+              "ok": true,
+              "elapsed_ms": 817,
+              "error": null
+            },
+            "stat": {
+              "http_status": 200,
+              "ok": true,
+              "elapsed_ms": 358,
+              "error": null
+            },
+            "countiesfund": {
+              "http_status": 200,
+              "ok": true,
+              "elapsed_ms": 420,
+              "error": null
+            },
+            "sample_city_expense": {
+              "http_status": 200,
+              "ok": true,
+              "elapsed_ms": 995,
+              "error": null
+            },
+            "search": {
+              "http_status": 200,
+              "ok": true,
+              "elapsed_ms": 690,
+              "error": null
+            }
+          },
+          "coverage": {
+            "localities": [
+              "新北市",
+              "臺北市",
+              "臺中市",
+              "臺南市",
+              "桃園市",
+              "高雄市",
+              "屏東縣",
+              "南投縣",
+              "基隆市",
+              "金門縣",
+              "嘉義市",
+              "嘉義縣",
+              "雲林縣",
+              "臺東縣",
+              "苗栗縣",
+              "宜蘭縣",
+              "花蓮縣",
+              "澎湖縣",
+              "連江縣",
+              "新竹縣",
+              "新竹市"
+            ],
+            "locality_count": 21,
+            "missing_localities": [
+              "彰化縣"
+            ],
+            "years": [
+              116,
+              115,
+              114,
+              113,
+              112,
+              111,
+              110,
+              109,
+              108,
+              107,
+              106,
+              105,
+              104,
+              103,
+              102,
+              101,
+              100,
+              99,
+              98,
+              97,
+              96,
+              95,
+              94,
+              93,
+              92
+            ],
+            "fiscal_year_116_localities": [
+              "臺北市",
+              "臺中市",
+              "臺南市",
+              "高雄市"
+            ],
+            "fund_localities": [
+              "臺南市",
+              "臺北市",
+              "新竹市",
+              "連江縣"
+            ],
+            "fund_years": [
+              115,
+              114,
+              113,
+              112
+            ],
+            "expense_rows": 5563,
+            "revenue_rows": 2140
+          },
+          "probes": {
+            "sample_city": "臺北市",
+            "sample_year": 115,
+            "sample_work_plan_count": 804,
+            "search_total": 18,
+            "search_hit_count": 10,
+            "statistics_locality_count": 22
+          },
+          "conclusion": "專用預算 API 可匿名查詢、搜尋與統計，目前 /counties 實際涵蓋 21/22 個地方政府。"
+        }
       }
     },
     "twinkle": {
@@ -176,7 +338,7 @@
   "summary": {
     "openfun_ok": 21,
     "openfun_detail_json_available": 21,
-    "openfun_detail_json_substantive": 11,
+    "openfun_detail_json_substantive": 15,
     "twinkle_ok": 22,
     "twinkle_with_results": 22,
     "twinkle_exact_city_match": 21,
@@ -280,8 +442,8 @@
           "substantive": true,
           "status": 200,
           "bytes": 50241306,
-          "last_modified": "Wed, 22 Jul 2026 00:46:17 GMT",
-          "etag": "W/\"2fe9f1a-65728779ee70b\""
+          "last_modified": "Mon, 17 Aug 2026 17:02:24 GMT",
+          "etag": "W/\"2fe9f1a-65941225aff05\""
         }
       },
       "twinkle": {
@@ -509,11 +671,11 @@
         },
         "detailed_plan_json": {
           "available": true,
-          "substantive": false,
+          "substantive": true,
           "status": 200,
-          "bytes": 2,
-          "last_modified": "Wed, 22 Jul 2026 00:46:15 GMT",
-          "etag": "\"2-65728777bf1cf\""
+          "bytes": 894520,
+          "last_modified": "Mon, 17 Aug 2026 17:01:52 GMT",
+          "etag": "W/\"da638-65941206e6d54\""
         }
       },
       "twinkle": {
@@ -763,11 +925,11 @@
         },
         "detailed_plan_json": {
           "available": true,
-          "substantive": false,
+          "substantive": true,
           "status": 200,
-          "bytes": 2,
-          "last_modified": "Wed, 22 Jul 2026 00:46:15 GMT",
-          "etag": "\"2-657287783c5b8\""
+          "bytes": 2236473,
+          "last_modified": "Mon, 17 Aug 2026 17:02:04 GMT",
+          "etag": "W/\"222039-659412130699c\""
         }
       },
       "twinkle": {
@@ -1019,11 +1181,11 @@
         },
         "detailed_plan_json": {
           "available": true,
-          "substantive": false,
+          "substantive": true,
           "status": 200,
-          "bytes": 2,
-          "last_modified": "Wed, 22 Jul 2026 00:46:15 GMT",
-          "etag": "\"2-657287787ccf8\""
+          "bytes": 2024848,
+          "last_modified": "Mon, 17 Aug 2026 17:02:17 GMT",
+          "etag": "W/\"1ee590-6594121f017dd\""
         }
       },
       "twinkle": {
@@ -1283,9 +1445,9 @@
           "available": true,
           "substantive": true,
           "status": 200,
-          "bytes": 27281754,
-          "last_modified": "Wed, 22 Jul 2026 00:46:18 GMT",
-          "etag": "W/\"1a0495a-6572877b3a3a5\""
+          "bytes": 37133502,
+          "last_modified": "Mon, 17 Aug 2026 17:02:31 GMT",
+          "etag": "W/\"2369cbe-6594122c79f95\""
         }
       },
       "twinkle": {
@@ -1544,11 +1706,11 @@
         },
         "detailed_plan_json": {
           "available": true,
-          "substantive": false,
+          "substantive": true,
           "status": 200,
-          "bytes": 2,
-          "last_modified": "Wed, 22 Jul 2026 00:46:20 GMT",
-          "etag": "\"2-6572877cc8aa7\""
+          "bytes": 101381548,
+          "last_modified": "Mon, 17 Aug 2026 17:01:32 GMT",
+          "etag": "W/\"60af5ac-659411f438594\""
         }
       },
       "twinkle": {
@@ -1809,8 +1971,8 @@
           "substantive": false,
           "status": 200,
           "bytes": 2,
-          "last_modified": "Wed, 22 Jul 2026 00:46:14 GMT",
-          "etag": "\"2-657287776832e\""
+          "last_modified": "Mon, 17 Aug 2026 17:01:43 GMT",
+          "etag": "\"2-659411fecece3\""
         }
       },
       "twinkle": {
@@ -2022,8 +2184,8 @@
           "substantive": true,
           "status": 200,
           "bytes": 14139626,
-          "last_modified": "Wed, 22 Jul 2026 00:46:15 GMT",
-          "etag": "W/\"d7c0ea-65728777fe96f\""
+          "last_modified": "Mon, 17 Aug 2026 17:01:54 GMT",
+          "etag": "W/\"d7c0ea-6594120962553\""
         }
       },
       "twinkle": {
@@ -2228,8 +2390,8 @@
           "substantive": false,
           "status": 200,
           "bytes": 2,
-          "last_modified": "Wed, 22 Jul 2026 00:46:15 GMT",
-          "etag": "\"2-65728778150cf\""
+          "last_modified": "Mon, 17 Aug 2026 17:01:56 GMT",
+          "etag": "\"2-6594120ac06e7\""
         }
       },
       "twinkle": {
@@ -2420,8 +2582,8 @@
           "substantive": false,
           "status": 200,
           "bytes": 2,
-          "last_modified": "Wed, 22 Jul 2026 00:46:14 GMT",
-          "etag": "\"2-657287776ae26\""
+          "last_modified": "Mon, 17 Aug 2026 17:01:44 GMT",
+          "etag": "\"2-659411ff597a5\""
         }
       },
       "twinkle": {
@@ -2610,8 +2772,8 @@
           "substantive": false,
           "status": 200,
           "bytes": 2,
-          "last_modified": "Wed, 22 Jul 2026 00:46:19 GMT",
-          "etag": "\"2-6572877bc4696\""
+          "last_modified": "Mon, 17 Aug 2026 17:02:36 GMT",
+          "etag": "\"2-65941230df379\""
         }
       },
       "twinkle": {
@@ -2933,8 +3095,8 @@
           "substantive": true,
           "status": 200,
           "bytes": 36241234,
-          "last_modified": "Wed, 22 Jul 2026 00:46:14 GMT",
-          "etag": "W/\"228ff52-6572877726866\""
+          "last_modified": "Mon, 17 Aug 2026 17:01:36 GMT",
+          "etag": "W/\"228ff52-659411f79d7de\""
         }
       },
       "twinkle": {
@@ -3183,8 +3345,8 @@
           "substantive": true,
           "status": 200,
           "bytes": 13735042,
-          "last_modified": "Wed, 22 Jul 2026 00:46:19 GMT",
-          "etag": "W/\"d19482-6572877c51c4f\""
+          "last_modified": "Mon, 17 Aug 2026 17:02:43 GMT",
+          "etag": "W/\"d19482-65941237c4d71\""
         }
       },
       "twinkle": {
@@ -3365,8 +3527,8 @@
           "substantive": false,
           "status": 200,
           "bytes": 2,
-          "last_modified": "Wed, 22 Jul 2026 00:46:14 GMT",
-          "etag": "\"2-657287773088e\""
+          "last_modified": "Mon, 17 Aug 2026 17:01:39 GMT",
+          "etag": "\"2-659411fad43f8\""
         }
       },
       "twinkle": {
@@ -3607,8 +3769,8 @@
           "substantive": true,
           "status": 200,
           "bytes": 2070331,
-          "last_modified": "Wed, 22 Jul 2026 00:46:14 GMT",
-          "etag": "W/\"1f973b-657287773b856\""
+          "last_modified": "Mon, 17 Aug 2026 17:01:41 GMT",
+          "etag": "W/\"1f973b-659411fc636b4\""
         }
       },
       "twinkle": {
@@ -3800,8 +3962,8 @@
           "substantive": true,
           "status": 200,
           "bytes": 16627793,
-          "last_modified": "Wed, 22 Jul 2026 00:46:15 GMT",
-          "etag": "W/\"fdb851-6572877797ce7\""
+          "last_modified": "Mon, 17 Aug 2026 17:01:46 GMT",
+          "etag": "W/\"fdb851-65941201ddc45\""
         }
       },
       "twinkle": {
@@ -3991,8 +4153,8 @@
           "substantive": false,
           "status": 200,
           "bytes": 2,
-          "last_modified": "Wed, 22 Jul 2026 00:46:15 GMT",
-          "etag": "\"2-657287783f880\""
+          "last_modified": "Mon, 17 Aug 2026 17:02:05 GMT",
+          "etag": "\"2-659412137b8b3\""
         }
       },
       "twinkle": {
@@ -4177,8 +4339,8 @@
           "substantive": true,
           "status": 200,
           "bytes": 9476835,
-          "last_modified": "Wed, 22 Jul 2026 00:46:19 GMT",
-          "etag": "W/\"909ae3-6572877bb6406\""
+          "last_modified": "Mon, 17 Aug 2026 17:02:34 GMT",
+          "etag": "W/\"909ae3-6594122f8c1b2\""
         }
       },
       "twinkle": {
@@ -4421,8 +4583,8 @@
           "substantive": true,
           "status": 200,
           "bytes": 26038911,
-          "last_modified": "Wed, 22 Jul 2026 00:46:19 GMT",
-          "etag": "W/\"18d527f-6572877b9aa9d\""
+          "last_modified": "Mon, 17 Aug 2026 17:02:33 GMT",
+          "etag": "W/\"18d527f-6594122e78f5b\""
         }
       },
       "twinkle": {
@@ -4621,8 +4783,8 @@
           "substantive": true,
           "status": 200,
           "bytes": 31857744,
-          "last_modified": "Wed, 22 Jul 2026 00:46:19 GMT",
-          "etag": "W/\"1e61c50-6572877c29bae\""
+          "last_modified": "Mon, 17 Aug 2026 17:02:41 GMT",
+          "etag": "W/\"1e61c50-65941235d20fb\""
         }
       },
       "twinkle": {
@@ -4801,8 +4963,8 @@
           "substantive": true,
           "status": 200,
           "bytes": 5173483,
-          "last_modified": "Wed, 22 Jul 2026 00:46:19 GMT",
-          "etag": "W/\"4ef0eb-6572877bddcd6\""
+          "last_modified": "Mon, 17 Aug 2026 17:02:38 GMT",
+          "etag": "W/\"4ef0eb-65941232b6a6f\""
         }
       },
       "twinkle": {

@@ -7,9 +7,9 @@ const copy = {
   zh: {
     skip: "跳到主要內容", siteName: "臺灣地方政府", baseline: "115 年度共同基準", nationwide: "全臺總覽",
     nationalEyebrow: "先比較，再進入各縣市", nationalTitle: "22 縣市預算<br /><em>一頁看懂差異</em>",
-    nationalIntro: "官方資料回答可比較的預算數字，OpenFun 補上公開預算 bulk 檔與工作計畫，TwinkleAI 實際讀取候選資料列。每一層的採用範圍都會公開。",
+    nationalIntro: "官方資料回答可比較的預算數字，OpenFun 補上專用預算 API、公開 bulk 檔與工作計畫，TwinkleAI 實際讀取候選資料列。每一層的採用範圍都會公開。",
     relationshipKicker: "資料從哪裡來", relationshipTitle: "先分清楚證據、整理與搜尋",
-    relationshipCopy: "官方數字是底座。OpenFun 的搜尋 API 與公開預算 bulk 檔是兩條不同路徑，TwinkleAI 則透過 MCP 搜尋並讀取資料列。下表直接列出三者目前能做到什麼。",
+    relationshipCopy: "官方數字是底座。OpenFun 的專用預算 API 負責查詢與統計，公開 bulk 檔補充深度；TwinkleAI 則透過 MCP 搜尋並讀取資料列。下表直接列出三者目前能做到什麼。",
     coverageKicker: "22 縣市逐一實測", coverageTitle: "每個縣市目前可以看到多深",
     coverageCopy: "點選任一列進入獨立縣市頁。TwinkleAI 欄會區分實際採用、讀取但未通過對帳，以及只有搜尋命中。",
     citySearch: "搜尋縣市", downloadCsv: "下載完整 CSV", columnCity: "縣市", columnOfficial: "官方 115 年總預算", columnQuestion: "本頁值得追問", openCity: "開啟縣市頁",
@@ -29,9 +29,9 @@ const copy = {
   en: {
     skip: "Skip to main content", siteName: "Taiwan Local Governments", baseline: "FY2026 common baseline", nationwide: "National overview",
     nationalEyebrow: "Compare first, then open each locality", nationalTitle: "22 local budgets<br /><em>with their differences made clear</em>",
-    nationalIntro: "Official data supplies comparable figures, OpenFun adds public budget bulk files and work-program detail, and TwinkleAI reads candidate rows. Each layer's actual use is disclosed.",
+    nationalIntro: "Official data supplies comparable figures, OpenFun adds a dedicated budget API, public bulk files, and work-program detail, and TwinkleAI reads candidate rows. Each layer's actual use is disclosed.",
     relationshipKicker: "Where the data comes from", relationshipTitle: "Separate evidence, normalization, and discovery",
-    relationshipCopy: "Official figures are the evidence base. OpenFun's search API and public budget bulk files are separate paths, while TwinkleAI searches and reads rows through MCP. The matrix below shows what each can currently do.",
+    relationshipCopy: "Official figures are the evidence base. OpenFun's dedicated budget API handles queries and statistics while public bulk files add depth; TwinkleAI searches and reads rows through MCP. The matrix below shows what each can currently do.",
     coverageKicker: "All 22 localities tested", coverageTitle: "How much detail is available for each locality",
     coverageCopy: "Open any row for its dedicated page. The TwinkleAI column separates actual use, rows rejected after reconciliation, and search-only hits.",
     citySearch: "Search local governments", downloadCsv: "Download full CSV", columnCity: "Local government", columnOfficial: "Official FY2026 budget", columnQuestion: "Question to investigate", openCity: "Open locality page",
@@ -168,13 +168,17 @@ function renderSourceRelationship() {
   const audit = state.cities.meta.interface_audit.summary;
   const services = state.cities.meta.interface_audit.services;
   const openFunApi = services.openfun.api_audit;
+  const openFunBudgetApi = openFunApi.dedicated_budget_api;
+  const budgetApiCoverage = openFunBudgetApi?.coverage?.locality_count ?? 0;
+  const publicAuditDate = openFunBudgetApi?.tested_at ? new Date(openFunBudgetApi.tested_at).toLocaleDateString(isEnglish() ? "en-US" : "zh-TW") : null;
+  const credentialAuditDate = openFunApi.tested_at ? new Date(openFunApi.tested_at).toLocaleDateString(isEnglish() ? "en-US" : "zh-TW") : null;
   const cards = isEnglish() ? [
     { step: "01", role: "Evidence base", name: "Official data", copy: "DGBAS and local governments publish the figures, definitions, and notes that remain authoritative.", use: "OpenBook uses this layer for all comparable totals.", tone: "official" },
-    { step: "02", role: "Bulk enrichment + API catalog", name: "OpenFun", copy: "The API discovers budget datasets, but the budget datasets are public bulk files and currently reject records and agg.", use: `${audit.openfun_ok}/22 work-program CSVs load; ${audit.openfun_detail_json_substantive} include substantive narratives.`, tone: "openfun" },
+    { step: "02", role: "Budget API + bulk enrichment", name: "OpenFun", copy: "A dedicated public REST API now supports budget rows, full-text search, funds, and statistics; bulk files retain the deepest program detail.", use: `${budgetApiCoverage}/22 localities appear in the API; ${audit.openfun_ok}/22 work-program CSVs load.`, tone: "openfun" },
     { step: "03", role: "Search, row retrieval, reconciliation", name: "TwinkleAI", copy: "TwinkleAI searches datasets and query_rows retrieves their actual rows through MCP.", use: `${audit.twinkle_query_rows_attempted} datasets were read; ${audit.twinkle_rows_reconciled} reconciled exactly and now supply agency detail.`, tone: "twinkle" },
   ] : [
     { step: "01", role: "證據底座", name: "官方資料", copy: "主計總處與地方政府發布數字、定義與表註，是最後可被追責的來源。", use: "OpenBook 的跨縣市總額全部以這一層為準。", tone: "official" },
-    { step: "02", role: "bulk 整理＋API 目錄", name: "OpenFun", copy: "API 可以搜尋預算資料集，但預算資料目前是公開 bulk 檔，records 與 agg 都不支援。", use: `工作計畫 CSV 可讀 ${audit.openfun_ok}/22，另有 ${audit.openfun_detail_json_substantive} 縣市具實質用途文字。`, tone: "openfun" },
+    { step: "02", role: "預算 API＋bulk 整理", name: "OpenFun", copy: "新的公開 REST API 已可查預算列、全文搜尋、基金與統計；bulk 檔仍保留最深的計畫明細。", use: `API 實際涵蓋 ${budgetApiCoverage}/22 縣市；工作計畫 CSV 可讀 ${audit.openfun_ok}/22。`, tone: "openfun" },
     { step: "03", role: "搜尋、讀列、對帳", name: "TwinkleAI", copy: "TwinkleAI 先搜尋資料集，再透過 MCP query_rows 讀取實際資料列。", use: `已讀取 ${audit.twinkle_query_rows_attempted} 個候選；${audit.twinkle_rows_reconciled} 個總額完全對上，開始供應機關別明細。`, tone: "twinkle" },
   ];
   document.querySelector("#source-flow").innerHTML = cards.map((item, index) => `<article class="source-flow-card ${item.tone}"><div><span>${item.step}</span><small>${escapeHtml(item.role)}</small></div><h3>${escapeHtml(item.name)}</h3><p>${escapeHtml(item.copy)}</p><b>${escapeHtml(item.use)}</b>${index < cards.length - 1 ? `<i aria-hidden="true">→</i>` : ""}</article>`).join("");
@@ -183,25 +187,25 @@ function renderSourceRelationship() {
     : `<strong>OpenBook 使用規則</strong><span>官方總額維持正式依據。OpenFun bulk 資料確認年度與預算階段後補充工作計畫；TwinkleAI 資料列只有在總額完全對上時才採用。</span>`;
 
   const comparisonRows = isEnglish() ? [
-    ["Access", "Public official files", openFunApi.access_label_en, "API key for production MCP"],
-    ["Budget discovery", "Source pages and catalogs", "Search API works anonymously and with a token", "Semantic dataset search works"],
-    ["Budget row query", "Depends on each official portal", "Not available through records for the two budget bulk datasets", `${audit.twinkle_query_rows_attempted} citywide candidates read`],
-    ["Aggregation", "Defined by each source workbook", "Not available for budget bulk; a documented gov-org agg example also returned HTTP 400", "Computed after query_rows in the OpenBook audit"],
+    ["Access", "Public official files", "Dedicated budget API is public; token raises its traffic allowance", "API key for production MCP"],
+    ["Budget discovery", "Source pages and catalogs", "Dedicated API plus anonymous catalog search", "Semantic dataset search works"],
+    ["Budget row query", "Depends on each official portal", `Dedicated API covers ${budgetApiCoverage}/22 localities; the two bulk datasets still reject generic records`, `${audit.twinkle_query_rows_attempted} citywide candidates read`],
+    ["Aggregation", "Defined by each source workbook", "Dedicated /stat and /counties endpoints work; bulk agg remains unsupported", "Server-side aggregation through query_rows"],
     ["Used on this site", "22/22 comparable totals", `${audit.openfun_ok}/22 work-program files; ${audit.openfun_detail_json_substantive} narrative files`, `${audit.twinkle_rows_reconciled}/22 locality agency details`],
-    ["Best current role", "Authoritative baseline", "Deep normalized bulk detail and dataset guidance", "Cross-catalog discovery and selective row retrieval"],
+    ["Best current role", "Authoritative baseline", "Budget-native query/search plus deep normalized detail", "Cross-catalog discovery and selective row retrieval"],
   ] : [
-    ["使用門檻", "官方公開檔案", openFunApi.access_label_zh, "正式 MCP 需 API key"],
-    ["發現預算資料", "來源頁與資料目錄", "匿名與 Token 搜尋都成功", "語意搜尋資料集成功"],
-    ["查詢預算資料列", "依各官方平臺而定", "兩份預算 bulk 資料都不支援 records", `已讀取 ${audit.twinkle_query_rows_attempted} 個全縣市候選`],
-    ["統計聚合", "依官方工作簿欄位計算", "預算 bulk 不支援；機關代碼文件範例實測也回傳 HTTP 400", "由 OpenBook 在 query_rows 後自行計算"],
+    ["使用門檻", "官方公開檔案", "專用預算 API 公開；Token 可提高流量額度", "正式 MCP 需 API key"],
+    ["發現預算資料", "來源頁與資料目錄", "專用 API 加匿名資料目錄搜尋", "語意搜尋資料集成功"],
+    ["查詢預算資料列", "依各官方平臺而定", `專用 API 涵蓋 ${budgetApiCoverage}/22；兩份 bulk 仍不支援共通 records`, `已讀取 ${audit.twinkle_query_rows_attempted} 個全縣市候選`],
+    ["統計聚合", "依官方工作簿欄位計算", "專用 /stat、/counties 已可用；bulk agg 仍不支援", "透過 query_rows 在伺服器端聚合"],
     ["本站實際採用", "22/22 縣市共同總額", `${audit.openfun_ok}/22 工作計畫檔，${audit.openfun_detail_json_substantive} 份用途文字`, `${audit.twinkle_rows_reconciled}/22 縣市機關別明細`],
-    ["目前最適角色", "正式數字基準", "深度 bulk 明細與資料集使用指南", "跨目錄發現與選擇性讀列"],
+    ["目前最適角色", "正式數字基準", "預算原生查詢／搜尋與深度明細", "跨目錄發現與選擇性讀列"],
   ];
   const headers = isEnglish() ? ["Capability", "Official", "OpenFun", "TwinkleAI"] : ["能力", "官方資料", "OpenFun", "TwinkleAI"];
   document.querySelector("#interface-comparison").innerHTML = `
-    <div class="comparison-heading"><div><span>${isEnglish() ? "LIVE INTERFACE AUDIT" : "實際接口驗收"}</span><h3>${isEnglish() ? "Same topic, different capabilities" : "同樣談開放資料，三者能力並不相同"}</h3></div><p>${isEnglish() ? "Tested with a real OpenFun token and the production TwinkleAI MCP. No credential is stored in this site." : "使用真實 OpenFun Token 與 TwinkleAI 正式 MCP 測試，網站與快照均未保存金鑰。"}</p></div>
+    <div class="comparison-heading"><div><span>${isEnglish() ? "LIVE INTERFACE AUDIT" : "實際接口驗收"}</span><h3>${isEnglish() ? "Same topic, different capabilities" : "同樣談開放資料，三者能力並不相同"}</h3></div><p>${isEnglish() ? `Public OpenFun endpoints refreshed ${publicAuditDate || "recently"}; credentialed OpenFun records and production TwinkleAI MCP remain the ${credentialAuditDate || "previous"} full-audit snapshot. No credential is stored.` : `OpenFun 公開端點已於 ${publicAuditDate || "近期"} 刷新；需金鑰的 OpenFun records 與 TwinkleAI 正式 MCP 保留 ${credentialAuditDate || "前次"} 的完整驗收快照。網站不保存任何金鑰。`}</p></div>
     <div class="comparison-table-wrap"><table class="comparison-table"><thead><tr>${headers.map((header) => `<th>${escapeHtml(header)}</th>`).join("")}</tr></thead><tbody>${comparisonRows.map((row) => `<tr>${row.map((cell, index) => `<${index === 0 ? "th" : "td"}>${escapeHtml(cell)}</${index === 0 ? "th" : "td"}>`).join("")}</tr>`).join("")}</tbody></table></div>
-    <div class="beta-note"><strong>${isEnglish() ? "OpenFun access note" : "OpenFun 使用註記"}</strong><span>${isEnglish() ? "Full and authorized datasets are in an invitation-only beta and require an account plus group authorization. Contact the OpenFun team if access is needed. The budget bulk files used by this site are public and require no token." : "完整與授權資料集目前為邀請制封測，需要帳號與群組授權；有使用需求可聯絡歐噴資料庫團隊。本站使用的預算 bulk 檔是公開資料，不需要 Token。"}</span></div>`;
+    <div class="beta-note"><strong>${isEnglish() ? "OpenFun access note" : "OpenFun 使用註記"}</strong><span>${isEnglish() ? "The dedicated budget API and bulk files are public. A token raises the API traffic allowance. Other complete or authorized catalog datasets may still require invitation-only account and group access." : "專用預算 API 與 bulk 檔都是公開資料；Token 可提高 API 流量額度。資料目錄內其他完整或授權資料集仍可能需要邀請制帳號與群組權限。"}</span></div>`;
 }
 
 function renderNationalWatchpoints() {
@@ -232,7 +236,6 @@ function renderNationalWatchpoints() {
 function renderNationwide() {
   const rows = state.cities.cities;
   const totalExpenses = rows.reduce((sum, row) => sum + row.expenditure_thousand_twd, 0);
-  const totalCapital = rows.reduce((sum, row) => sum + row.capital_expenditure_thousand_twd, 0);
   const audit = state.cities.meta.interface_audit.summary;
   document.querySelector("#nationwide-stats").innerHTML = [
     statCard(isEnglish() ? "Local governments" : "地方政府", "22", isEnglish() ? "One common official workbook" : "同一份官方彙編"),
@@ -278,12 +281,14 @@ function renderOfficialDetail(row) {
 function renderOpenfunDetail(row) {
   const data = row.openfun;
   const apiAudit = state.cities.meta.interface_audit.services.openfun.api_audit;
+  const dedicatedApi = apiAudit.dedicated_budget_api;
+  const dedicatedCovered = dedicatedApi?.coverage?.localities?.includes(row.city);
   const status = openfunStatus(row);
   const stateNode = document.querySelector("#openfun-state");
   stateNode.textContent = status.label;
   stateNode.className = `source-state state-${status.tone}`;
   if (data.status !== "ok") {
-    document.querySelector("#openfun-detail").innerHTML = `<div class="openfun-api-notice"><span>${isEnglish() ? "API TEST" : "API 實測"}</span><strong>${isEnglish() ? "Budget datasets are public bulk files" : "預算資料目前走公開 bulk 檔"}</strong><p>${isEnglish() ? "The API finds both budget datasets, but their records and agg endpoints return HTTP 400. This locality therefore depends on its public static source file." : "API 可以找到兩份預算資料集，但 records 與 agg 都回傳 HTTP 400，因此各縣市仍依公開靜態檔讀取。"}</p></div><div class="source-empty"><strong>${isEnglish() ? "Work-program CSV unavailable" : "工作計畫 CSV 無法取得"}</strong><p>${escapeHtml(data.error || (isEnglish() ? "The generic source URL returned an error." : "通用來源網址回傳錯誤。"))}</p>${sourceLink(data.browser_url, isEnglish() ? "Open OpenFun budget page" : "開啟 OpenFun 預算頁")}</div>`;
+    document.querySelector("#openfun-detail").innerHTML = `<div class="openfun-api-notice"><span>${isEnglish() ? "API TEST" : "API 實測"}</span><strong>${isEnglish() ? "The dedicated budget API is live" : "專用預算 API 已上線"}</strong><p>${isEnglish() ? `Public query, search, fund and statistics endpoints passed live checks. This locality is ${dedicatedCovered ? "covered" : "not yet listed"}; its bulk work-program file is unavailable.` : `公開查詢、搜尋、基金與統計端點均通過實測；此縣市${dedicatedCovered ? "已在 API 涵蓋範圍" : "尚未列入 API 涵蓋清單"}，但 bulk 工作計畫檔無法取得。`}</p></div><div class="source-empty"><strong>${isEnglish() ? "Work-program CSV unavailable" : "工作計畫 CSV 無法取得"}</strong><p>${escapeHtml(data.error || (isEnglish() ? "The generic source URL returned an error." : "通用來源網址回傳錯誤。"))}</p>${sourceLink(data.browser_url, isEnglish() ? "Open OpenFun budget page" : "開啟 OpenFun 預算頁")}</div>`;
     return;
   }
   const plans = data.largest_plans || [];
@@ -292,7 +297,7 @@ function renderOpenfunDetail(row) {
     : (isEnglish() ? "Narrative JSON is empty or unavailable." : "用途文字 JSON 是空檔或無法取得。");
   const changeCards = [data.largest_latest_increase, data.largest_latest_decrease].filter(Boolean).map((item, index) => `<article class="change-card ${index === 0 ? "increase" : "decrease"}"><span>${index === 0 ? (isEnglish() ? "Largest increase" : "最大增加") : (isEnglish() ? "Largest decrease" : "最大減少")}</span><strong>${escapeHtml(item.program)}</strong><b>${item.change_rate > 0 ? "+" : ""}${escapeHtml(percent(item.change_rate))}</b><small>${escapeHtml(formatAmount(item.prior_thousand_twd))} → ${escapeHtml(formatAmount(item.current_thousand_twd))}</small></article>`).join("");
   document.querySelector("#openfun-detail").innerHTML = `
-    <div class="openfun-api-notice"><span>${isEnglish() ? "API TEST" : "API 實測"}</span><strong>${isEnglish() ? "Token valid; budget data still comes from public bulk files" : "Token 有效，預算資料仍來自公開 bulk 檔"}</strong><p>${isEnglish() ? `Authenticated records work on the ${apiAudit.token_probe.dataset} probe (${twdNumber.format(apiAudit.token_probe.authenticated_total_records)} records), while both budget datasets reject records and agg. Full API access is in invitation-only beta.` : `受保護資料集 ${apiAudit.token_probe.dataset} 已成功查到 ${twdNumber.format(apiAudit.token_probe.authenticated_total_records)} 筆，但兩份預算資料都不支援 records 與 agg。完整 API 權限目前為邀請制封測。`}</p></div>
+    <div class="openfun-api-notice"><span>${isEnglish() ? "API TEST" : "API 實測"}</span><strong>${isEnglish() ? "Dedicated budget API live; bulk detail retained" : "專用預算 API 已上線，bulk 深度資料保留"}</strong><p>${isEnglish() ? `Public query, search, fund and statistics endpoints passed. The API currently lists ${dedicatedApi?.coverage?.locality_count ?? 0}/22 localities${dedicatedCovered ? ", including this one" : ""}; OpenBook keeps the bulk rows for reproducible program-level comparisons.` : `公開查詢、搜尋、基金與統計端點均通過實測。API 目前列出 ${dedicatedApi?.coverage?.locality_count ?? 0}/22 縣市${dedicatedCovered ? "，包含本縣市" : ""}；OpenBook 繼續以 bulk 列提供可重現的工作計畫比較。`}</p></div>
     <div class="source-metrics">
       ${statCard(isEnglish() ? "Latest ROC year" : "最新年度", String(data.latest_year), isEnglish() ? `${data.history_years} years covered` : `涵蓋 ${data.history_years} 年`)}
       ${statCard(isEnglish() ? "Historical rows" : "歷年列數", twdNumber.format(data.row_count), isEnglish() ? `${twdNumber.format(data.latest_row_count)} in latest year` : `最新年度 ${twdNumber.format(data.latest_row_count)} 列`)}
@@ -386,8 +391,8 @@ function renderCity(row) {
   renderTwinkleDetail(row);
   renderTaipeiExtra(row);
   document.querySelector("#city-method-copy").innerHTML = isEnglish()
-    ? `<p><strong>Official</strong> answers comparable totals. <strong>OpenFun</strong> currently supplies this page through public bulk CSV and JSON, not the records API; program rows still require year and budget-stage checks. <strong>TwinkleAI</strong> searches datasets and query_rows retrieves actual rows; only exact-total matches may supply agency detail, never the official total.</p><p>Read unusual movements as questions. Classification changes, grants, funds, refinancing, and one-off projects can all produce large shifts.</p><p>USD figures are estimates at NT$${FX.rate} per US$1 (${FX.date}); the downloadable CSV retains official TWD amounts.</p>`
-    : `<p><strong>官方資料</strong>回答可比較總額。<strong>OpenFun</strong>目前透過公開 bulk CSV／JSON 供應本頁，不是 records API；工作計畫仍需確認年度與預算階段。<strong>TwinkleAI</strong>先搜尋資料集，再用 query_rows 讀取實際資料列；只有總額完全相符時才能補充機關別明細，不能取代官方總額。</p><p>大幅變動先當問題閱讀。科目重分類、中央補助、基金、換債與一次性工程都可能造成數字跳動。</p>`;
+    ? `<p><strong>Official</strong> answers comparable totals. <strong>OpenFun</strong> now offers a dedicated query/search/statistics API while public bulk CSV and JSON supply the program depth shown here; program rows still require year and budget-stage checks. <strong>TwinkleAI</strong> searches datasets and query_rows retrieves actual rows; only exact-total matches may supply agency detail, never the official total.</p><p>Read unusual movements as questions. Classification changes, grants, funds, refinancing, and one-off projects can all produce large shifts.</p><p>USD figures are estimates at NT$${FX.rate} per US$1 (${FX.date}); the downloadable CSV retains official TWD amounts.</p>`
+    : `<p><strong>官方資料</strong>回答可比較總額。<strong>OpenFun</strong>現在以專用 API 提供查詢、搜尋與統計，公開 bulk CSV／JSON 則供應本頁的工作計畫深度；計畫列仍需確認年度與預算階段。<strong>TwinkleAI</strong>先搜尋資料集，再用 query_rows 讀取實際資料列；只有總額完全相符時才能補充機關別明細，不能取代官方總額。</p><p>大幅變動先當問題閱讀。科目重分類、中央補助、基金、換債與一次性工程都可能造成數字跳動。</p>`;
 }
 
 function showNationwide(updateUrl = true) {
@@ -446,9 +451,10 @@ function csvValue(value) {
 function downloadCities() {
   const openFunApi = state.cities.meta.interface_audit.services.openfun.api_audit;
   const headers = isEnglish()
-    ? ["Local government", "Expense TWD", "Revenue TWD", "Capital TWD", "Borrowing TWD", "Debt repayment TWD", "Prior surplus TWD", "OpenFun source channel", "OpenFun budget records API", "OpenFun latest ROC year", "OpenFun rows", "OpenFun narrative JSON", "Twinkle exact locality", "Twinkle citywide candidate", "Twinkle query_rows attempted", "Twinkle rows used", "Twinkle returned total TWD", "Twinkle difference TWD", "Twinkle selected dataset", "Official source"]
-    : ["縣市", "歲出新臺幣", "歲入新臺幣", "資本支出新臺幣", "舉借新臺幣", "債務償還新臺幣", "以前年度賸餘新臺幣", "OpenFun 資料路徑", "OpenFun 預算 records API", "OpenFun 最新年度", "OpenFun 列數", "OpenFun 用途文字", "Twinkle 同縣市", "Twinkle 全縣市候選", "Twinkle 已呼叫 query_rows", "Twinkle 實際採用", "Twinkle 回傳總額新臺幣", "Twinkle 與官方差額新臺幣", "Twinkle 選中資料集", "官方來源"];
-  const rows = state.cities.cities.map((row) => [displayCity(row), row.expenditure_thousand_twd * 1000, row.revenue_thousand_twd * 1000, row.capital_expenditure_thousand_twd * 1000, row.borrowing_thousand_twd * 1000, row.debt_repayment_thousand_twd * 1000, row.prior_surplus_thousand_twd * 1000, "public bulk CSV/JSON", openFunApi.budget_records_supported, row.openfun.latest_year || "", row.openfun.row_count || "", Boolean(row.openfun.detailed_plan_json?.substantive), row.twinkle.selected_is_exact_city_match, row.twinkle.selected_is_citywide_expense_budget, Boolean(row.twinkle.row_reconciliation?.attempted), Boolean(row.twinkle.row_reconciliation?.eligible_for_use), row.twinkle.row_reconciliation?.reported_total_thousand_twd == null ? "" : row.twinkle.row_reconciliation.reported_total_thousand_twd * 1000, row.twinkle.row_reconciliation?.difference_thousand_twd == null ? "" : row.twinkle.row_reconciliation.difference_thousand_twd * 1000, row.twinkle.selected_title || "", row.source_url]);
+    ? ["Local government", "Expense TWD", "Revenue TWD", "Capital TWD", "Borrowing TWD", "Debt repayment TWD", "Prior surplus TWD", "OpenFun source channel", "OpenFun dedicated budget API", "OpenFun latest ROC year", "OpenFun rows", "OpenFun narrative JSON", "Twinkle exact locality", "Twinkle citywide candidate", "Twinkle query_rows attempted", "Twinkle rows used", "Twinkle returned total TWD", "Twinkle difference TWD", "Twinkle selected dataset", "Official source"]
+    : ["縣市", "歲出新臺幣", "歲入新臺幣", "資本支出新臺幣", "舉借新臺幣", "債務償還新臺幣", "以前年度賸餘新臺幣", "OpenFun 資料路徑", "OpenFun 專用預算 API", "OpenFun 最新年度", "OpenFun 列數", "OpenFun 用途文字", "Twinkle 同縣市", "Twinkle 全縣市候選", "Twinkle 已呼叫 query_rows", "Twinkle 實際採用", "Twinkle 回傳總額新臺幣", "Twinkle 與官方差額新臺幣", "Twinkle 選中資料集", "官方來源"];
+  const apiLocalities = openFunApi.dedicated_budget_api?.coverage?.localities || [];
+  const rows = state.cities.cities.map((row) => [displayCity(row), row.expenditure_thousand_twd * 1000, row.revenue_thousand_twd * 1000, row.capital_expenditure_thousand_twd * 1000, row.borrowing_thousand_twd * 1000, row.debt_repayment_thousand_twd * 1000, row.prior_surplus_thousand_twd * 1000, "public budget API + bulk CSV/JSON", apiLocalities.includes(row.city), row.openfun.latest_year || "", row.openfun.row_count || "", Boolean(row.openfun.detailed_plan_json?.substantive), row.twinkle.selected_is_exact_city_match, row.twinkle.selected_is_citywide_expense_budget, Boolean(row.twinkle.row_reconciliation?.attempted), Boolean(row.twinkle.row_reconciliation?.eligible_for_use), row.twinkle.row_reconciliation?.reported_total_thousand_twd == null ? "" : row.twinkle.row_reconciliation.reported_total_thousand_twd * 1000, row.twinkle.row_reconciliation?.difference_thousand_twd == null ? "" : row.twinkle.row_reconciliation.difference_thousand_twd * 1000, row.twinkle.selected_title || "", row.source_url]);
   const content = [headers, ...rows].map((row) => row.map(csvValue).join(",")).join("\n");
   const url = URL.createObjectURL(new Blob([`\ufeff${content}`], { type: "text/csv;charset=utf-8" }));
   const link = document.createElement("a");

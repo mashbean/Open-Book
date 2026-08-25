@@ -50,9 +50,21 @@ set +a
 npm run refresh:interfaces
 ```
 
-OpenFun 驗收分成 API 與 bulk 檔兩條路徑。API 路徑以真實 Bearer Token 比較匿名與認證搜尋，再測試受保護 records、欄位搜尋、精確篩選、聚合，以及兩份預算資料集的 records／agg 支援狀態。bulk 路徑使用免 Token 的 `tw.openfun~bulk~budget-detail` 靜態檔案，逐縣市下載 `工作計劃.csv`，統計年度、列數、最新年度最大工作計畫與最大年度變動，並用 HEAD 檢查 `歲出分支列表.json` 是否真的有計畫文字與用途別內容。
+OpenFun 驗收分成專用預算 API、共通資料目錄 API 與 bulk 檔三條路徑。專用預算 API 測試 `budget.openfun.app/api` 的縣市查詢、全文搜尋、基金清單與統計；共通 API 以真實 Bearer Token 比較匿名與認證搜尋，再測試受保護 records、欄位搜尋、精確篩選、聚合，以及兩份預算 bulk 資料集的 records／agg 支援狀態。bulk 路徑使用免 Token 的 `tw.openfun~bulk~budget-detail` 靜態檔案，逐縣市下載 `工作計劃.csv`，統計年度、列數、最新年度最大工作計畫與最大年度變動，並用 HEAD 檢查 `歲出分支列表.json` 是否真的有計畫文字與用途別內容。
 
-Twinkle 使用 Bearer Token 連接正式 MCP，對每個縣市各執行一次廣泛預算搜尋與一次全縣市歲出搜尋，再讀取最佳命中的 dataset metadata。若最佳命中為全縣市歲出候選，管線會進一步呼叫 `query_rows` 取得實際資料列，依明確欄位規則計算總額，最後和主計總處 115 年共同表對帳。
+Twinkle 使用 Bearer Token 連接正式 MCP，對每個縣市執行一次精確的全縣市歲出搜尋，再讀取最佳命中的 dataset metadata。若最佳命中為全縣市歲出候選，管線會透過 `query_rows` 在伺服器端計算總額與機關排行，最後和主計總處 115 年共同表對帳。單縣市只用一次搜尋，且總額與排行各回傳少量聚合列，讓完整 22 縣市驗收維持在現行 Free tier 的 50 credits／5 小時與單次最多 10 列限制內。
+
+只需刷新公開 OpenFun 證據時可執行 `npm run refresh:openfun-public`，不需要任何金鑰。這個模式會更新專用預算 API 與 bulk 檔，並明確保留最近一次需金鑰的共通 records 與 Twinkle 快照，不把不同時間、不同驗證層次混成同一次完整實測。
+
+### 2026 年 8 月 25 日公開介面更新
+
+- OpenFun 資料目錄新增 `tw.openfun~api~tw.budget`，Base URL 為 `https://budget.openfun.app/api`
+- 匿名實測 `/counties`、`/stat`、`/countiesfund`、`/county/臺北市/115/歲出` 與 `搜尋「長照」＋臺北市篩選` 均回傳 HTTP 200
+- `/counties` 實際列出 21/22 個地方政府，缺彰化縣；民國 116 年目前列出臺北市、臺中市、臺南市與高雄市
+- 基金清單目前列出臺南市、臺北市、新竹市與連江縣，年度為民國 112–115 年
+- 臺北市 115 年歲出實測回傳 804 筆工作計畫；全文搜尋「長照」並限臺北市命中 18 筆
+- TwinkleAI 正式文件的通用工具已改為 `tw_*` 命名；程式保留新舊名稱相容，不再把新版 registry 誤判為缺少工具
+- TwinkleAI Free tier 現為每 5 小時 50 credits、每週 500 credits，且 `query_rows` 每次最多回傳 10 列；驗收已改成伺服器端 `SUM`／`GROUP BY`，不再依賴一次拉回完整資料集
 
 2026 年 7 月 23 日的實測結果如下。
 
@@ -70,7 +82,7 @@ Twinkle 使用 Bearer Token 連接正式 MCP，對每個縣市各執行一次廣
 - 新北市使用 63 列資料並以標題確認 115 年度；嘉義市使用 13 列資料，總額完全相符，但來源未明示年度，因此網站會保留此限制
 - 桃園、臺南、高雄與南投的回傳總額分別和官方基準相差約 46.7%、20.8%、14.3% 與 4.1%，未納入正式明細
 - 臺中資料列日期為 2019 年，花蓮金額欄明示民國 107 年，兩者均判定為舊資料
-- Twinkle 文件列出的工具名稱帶 `opendata-` 前綴，正式工具 registry 實際回傳無前綴名稱
+- 2026 年 7 月當次 Twinkle 文件列出的工具名稱帶 `opendata-` 前綴，正式 registry 實際回傳無前綴名稱；2026 年 8 月現行文件已改為 `tw_*`，下次有金鑰完整驗收後再記錄正式 registry 是否同步
 - 新竹縣最佳命中的 CSV schema 出現編碼亂碼，臺中全市歲出資料集 metadata 只有 2 列，顯示命中標題後仍需驗證內容
 
 結果保存在 `data-sources/ai-interface-audit.json`，包含 OpenFun API 狀態、錯誤訊息、查詢摘要、Twinkle metadata、讀列結果與衍生統計，不含任何 Token 或 API key。`npm run refresh:national` 會執行官方總額對帳並合併進 `pages-site/cities.json`。GitHub Pages 只讀取已驗證快照，不接觸金鑰。
@@ -79,11 +91,11 @@ OpenFun 完整與授權資料集目前為邀請制封測，需要帳號與群組
 
 ## OpenFun 與 TwinkleAI 的比較結論
 
-OpenFun 更適合 OpenBook 的長期資料底座。它提供預算專用 skill.md、民國 90 至 115 年的地方預算整理、工作計畫、計畫內容與用途別明細，欄位語意也更接近公共預算分析。現階段限制在於預算資料仍是 bulk 下載，不能用共通 records／agg 端點做分頁、欄位篩選或伺服器端聚合；22 縣市靜態檔也有缺檔、空 JSON 與舊年度問題。
+OpenFun 更適合 OpenBook 的長期資料底座。它現在同時提供預算專用 REST API、skill.md、民國 90 年以後的地方預算整理、工作計畫、計畫內容與用途別明細。專用 API 已補上縣市查詢、全文搜尋、基金與統計；共通資料目錄裡的兩份 bulk 資料仍不支援 records／agg，但這已不是預算唯一的機器介面。現階段主要限制改為專用 API 實際只列出 21/22 縣市、基金分支僅少數縣市有資料，以及 bulk 靜態檔仍有缺檔、空 JSON 與舊年度問題。
 
-TwinkleAI 更適合跨官方目錄搜尋與快速讀列。正式 MCP 的 `search_datasets`、`get_dataset`、`query_rows` 都能實際使用，也能把部分官方資料直接讀成列。限制是搜尋命中不保證年度、範圍或總額一致。22 縣市中雖有 8 個全縣市候選可讀列，只有 2 個通過官方總額對帳。
+TwinkleAI 更適合跨官方目錄搜尋與快速讀列。正式 MCP 的搜尋、metadata、`query_rows` 與伺服器端聚合可把部分官方資料直接轉成可驗證結果。限制是搜尋命中不保證年度、範圍或總額一致，現行 Free tier 也要求更精省的查詢規劃。2026 年 7 月快照中雖有 8 個全縣市候選可讀列，只有 2 個通過官方總額對帳；新版 `tw_*` registry 的正式行為仍待下一次有金鑰完整驗收。
 
-對 OpenBook 最穩健的組合是以官方資料維持正式總額，用 OpenFun 公開 bulk 資料提供歷年與計畫深度，再用 TwinkleAI 發現來源及補充少數通過對帳的資料列。若 OpenFun 未來讓預算資料支援 records 與 agg，並修正文件與 schema 的聚合落差，它會更適合作為 OpenBook 的主要機器接口。TwinkleAI 則可繼續擔任跨資料集發現與備援讀列層。
+對 OpenBook 最穩健的組合是以官方資料維持正式總額，用 OpenFun 專用 API 提供預算原生查詢與搜尋、bulk 資料提供歷年與計畫深度，再用 TwinkleAI 發現跨目錄來源及補充少數通過對帳的資料列。OpenFun 專用 API 已經可以成為主要機器接口，但 22 縣市共同總覽仍必須以官方共同表補足彰化並維持同年度可比性；TwinkleAI 則繼續擔任跨資料集發現與備援讀列層。
 
 這套檢查刻意分開六個層次，包括服務可連線、搜尋有結果、命中同一縣市、命中全縣市候選、實際資料列可讀，以及總額和官方共同表完全相符。只有最後一層可以供應機關別補充明細，官方總額本身不會被 TwinkleAI 取代。
 

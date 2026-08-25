@@ -11,6 +11,7 @@
     "refresh:taipei": "node scripts/refresh-taipei-data.mjs",
     "refresh:national": "node scripts/build-national-data.mjs",
     "refresh:interfaces": "node scripts/audit-ai-interfaces.mjs",
+    "refresh:openfun-public": "node scripts/audit-ai-interfaces.mjs --openfun-public",
     "build:pages": "node scripts/build-pages-site.mjs",
     "postinstall": "prisma generate"
   },
